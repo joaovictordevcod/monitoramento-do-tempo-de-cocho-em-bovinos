@@ -13,3 +13,6 @@ outputs/*
 
 # Pesos de modelos
 *.pt
+
+# Dataset MmCows (grande, baixado localmente)
+data/mmcows/

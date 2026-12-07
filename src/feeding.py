@@ -39,7 +39,7 @@ class EstadoAnimal:
 
 class MonitorCocho:
     def __init__(self, fps: float, overlap_threshold=0.3, frames_entrada=10, frames_saida=15,
-                 limiar_movimento=0.8, janela=15, min_frames_animal=30):
+                 limiar_movimento=0.8, janela=15, min_frames_animal=30, sentido="maior"):
         self.fps = fps
         self.overlap_threshold = overlap_threshold
         self.frames_entrada = frames_entrada
@@ -47,16 +47,26 @@ class MonitorCocho:
         self.limiar_movimento = limiar_movimento
         self.janela = janela
         self.min_frames_animal = min_frames_animal
+        # "maior": comendo = movimento acima do limiar (vídeo, mastigação visível)
+        # "menor": comendo = movimento abaixo do limiar (1 fps: cabeça baixa e
+        #          estável no cocho; a vaca só parada olha em volta e se move)
+        if sentido not in ("maior", "menor"):
+            raise ValueError("sentido deve ser 'maior' ou 'menor'")
+        self.sentido = sentido
         self.animais: dict[int, EstadoAnimal] = {}
+        # um registro por trilha por quadro (usado na avaliação e calibração)
+        self.registros: list[dict] = []
 
-    def atualizar(self, frame_idx: int, trilhas, roi, analisador, shape) -> dict[int, EstadoAnimal]:
+    def atualizar(self, frame_idx: int, trilhas, roi, analisador, shape,
+                  timestamp_unix: int | None = None) -> dict[int, EstadoAnimal]:
         mascara = roi.mascara(shape)
         for t in trilhas:
             a = self.animais.setdefault(t.id, EstadoAnimal(t.id, movimento=deque(maxlen=self.janela)))
             a.frames_vistos += 1
 
             # --- histerese de entrada/saída
-            dentro = roi.fracao_dentro(t.bbox, shape) >= self.overlap_threshold
+            fracao = roi.fracao_dentro(t.bbox, shape)
+            dentro = fracao >= self.overlap_threshold
             a.cont_dentro = a.cont_dentro + 1 if dentro else 0
             a.cont_fora = a.cont_fora + 1 if not dentro else 0
             if not a.no_cocho and a.cont_dentro >= self.frames_entrada:
@@ -67,16 +77,35 @@ class MonitorCocho:
                 a.movimento.clear()
 
             # --- classificação comendo x parado pelo fluxo óptico
+            mov = analisador.movimento_na_regiao(t.bbox, mascara)
+            mov_medio = 0.0
             if a.no_cocho:
-                a.movimento.append(analisador.movimento_na_regiao(t.bbox, mascara))
-                comendo = np.mean(a.movimento) > self.limiar_movimento
+                a.movimento.append(mov)
+                mov_medio = float(np.mean(a.movimento))
+                if self.sentido == "maior":
+                    comendo = mov_medio > self.limiar_movimento
+                else:
+                    comendo = mov_medio < self.limiar_movimento
                 a.estado = COMENDO if comendo else PARADO
                 a.frames_cocho += 1
                 a.frames_comendo += int(comendo)
             else:
                 a.estado = FORA
             a._registrar(a.estado, frame_idx)
+
+            x1, y1, x2, y2 = t.bbox[:4]
+            self.registros.append({
+                "frame": frame_idx, "t_s": round(frame_idx / self.fps, 3),
+                "t_unix": timestamp_unix, "id": t.id,
+                "x1": round(float(x1), 1), "y1": round(float(y1), 1),
+                "x2": round(float(x2), 1), "y2": round(float(y2), 1),
+                "fracao_cocho": round(fracao, 3), "movimento": round(mov, 4),
+                "movimento_medio": round(mov_medio, 4), "estado": a.estado,
+            })
         return self.animais
+
+    def trilhas_por_quadro(self) -> pd.DataFrame:
+        return pd.DataFrame(self.registros)
 
     def tempo(self, frames: int) -> float:
         return frames / self.fps

@@ -1,0 +1,53 @@
+# Configuração para o dataset MmCows (NeurIPS 2024), câmera 3, 25/07 12h–15h.
+# Imagens 4480x2800 a 1 quadro por segundo -> todos os "frames" abaixo são segundos.
+
+nome: mmcows_cam3
+video: data/mmcows/0725_cam_3_1200-1500.zip   # zip com as imagens (não precisa extrair)
+roi: data/rois/mmcows_cam3.json
+output_dir: outputs
+fps: 1                           # taxa de amostragem das imagens do dataset
+fps_saida: 10                    # vídeo anotado acelerado 10x (3 h -> 18 min)
+reducao_leitura: 4               # decodifica o JPEG já em 1120x700 (rápido)
+resize_width: 1120
+
+detector:
+  # Neste cenário as vacas ficam lado a lado no cocho e se fundem num único
+  # blob no MOG2 (recall ~20%). O YOLO separa os indivíduos (recall ~89%).
+  # Rode também com --detector mog2 para a comparação.
+  tipo: yolo
+  mog2:
+    history: 300
+    var_threshold: 32
+    detect_shadows: true
+    warmup_frames: 30
+    kernel: 7
+    min_area: 2500
+    learning_rate: 0.001         # ~1000 s para o fundo se adaptar (sol se move)
+    fundo_mediana: 80            # fundo inicial = mediana de 80 quadros espalhados
+  yolo:
+    modelo: models/yolo11s.pt    # baixado automaticamente se não existir
+    confianca: 0.15
+    classe: 19                   # "cow" no COCO
+    imgsz: 1120
+
+tracker:
+  iou_threshold: 0.15            # a 1 fps o deslocamento entre quadros é grande
+  max_age: 5                     # 5 s sem detecção -> trilha removida
+  min_hits: 2
+
+cocho:
+  overlap_threshold: 0.30
+  frames_entrada: 3              # 3 s seguidos no cocho para entrar
+  frames_saida: 5                # 5 s seguidos fora para sair
+  min_frames_animal: 10
+
+fluxo:
+  # Calibrado com evaluation/avaliar_mmcows.py na 1ª metade (12h–13h30).
+  # A 1 fps a relação é INVERSA à esperada: a vaca comendo fica de cabeça
+  # baixa e estável (pouco fluxo); a vaca parada no cocho olha em volta.
+  limiar_movimento: 0.732
+  sentido: menor                 # comendo se movimento < limiar
+  janela: 5                      # média móvel de 5 s
+
+alertas:
+  fracao_media: 0.5

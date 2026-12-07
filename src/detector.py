@@ -30,6 +30,13 @@ class MOG2Detector:
         self.n_frames = 0
         self.ultima_mascara: np.ndarray | None = None  # exposta para visualização
 
+    def inicializar_fundo(self, fundo: np.ndarray) -> None:
+        """Treina o MOG2 com uma imagem de fundo vazio (ex.: mediana temporal)."""
+        blur = cv2.GaussianBlur(fundo, (5, 5), 0)
+        for _ in range(max(self.warmup_frames, 1)):
+            self.subtrator.apply(blur, learningRate=-1)
+        self.n_frames = self.warmup_frames  # aquecimento já feito
+
     def detectar(self, frame: np.ndarray) -> np.ndarray:
         self.n_frames += 1
         blur = cv2.GaussianBlur(frame, (5, 5), 0)          # reduz ruído do sensor
@@ -60,7 +67,7 @@ class MOG2Detector:
 
 
 class YOLODetector:
-    def __init__(self, modelo="yolov8n.pt", confianca=0.35, classe=19):
+    def __init__(self, modelo="yolov8n.pt", confianca=0.35, classe=19, imgsz=640):
         try:
             from ultralytics import YOLO
         except ImportError as e:
@@ -69,10 +76,15 @@ class YOLODetector:
         self.modelo = YOLO(modelo)
         self.confianca = confianca
         self.classe = classe
+        self.imgsz = imgsz  # resolução de entrada da rede (maior = vacas distantes)
         self.ultima_mascara = None
 
+    def inicializar_fundo(self, fundo) -> None:
+        pass  # o YOLO não usa modelo de fundo
+
     def detectar(self, frame: np.ndarray) -> np.ndarray:
-        r = self.modelo(frame, conf=self.confianca, classes=[self.classe], verbose=False)[0]
+        r = self.modelo(frame, conf=self.confianca, classes=[self.classe],
+                        imgsz=self.imgsz, verbose=False)[0]
         if r.boxes is None or len(r.boxes) == 0:
             return np.empty((0, 5))
         xyxy = r.boxes.xyxy.cpu().numpy()
@@ -83,7 +95,8 @@ class YOLODetector:
 def criar_detector(cfg: dict):
     tipo = cfg["tipo"].lower()
     if tipo == "mog2":
-        return MOG2Detector(**cfg["mog2"])
+        params = {k: v for k, v in cfg["mog2"].items() if k != "fundo_mediana"}
+        return MOG2Detector(**params)
     if tipo == "yolo":
         return YOLODetector(**cfg["yolo"])
     raise ValueError(f"Detector desconhecido: {tipo}")

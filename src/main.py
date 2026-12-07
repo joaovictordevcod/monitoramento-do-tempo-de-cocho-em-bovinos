@@ -135,7 +135,7 @@ def main():
             vis = frame.copy()
             desenhar_roi(vis, roi)
             desenhar_trilhas(vis, trilhas, animais, monitor)
-            desenhar_painel(vis, frame_idx, fps, animais)
+            desenhar_painel(vis, frame_idx, fps, animais, trilhas)
             if args.debug:
                 vis = mosaico_debug(vis, detector.ultima_mascara, analisador.visualizacao())
 

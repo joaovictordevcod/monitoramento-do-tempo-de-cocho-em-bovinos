@@ -41,9 +41,11 @@ def desenhar_trilhas(frame, trilhas, animais, monitor) -> None:
         cv2.putText(frame, texto, (x1 + 2, y1 - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1)
 
 
-def desenhar_painel(frame, frame_idx, fps, animais) -> None:
-    no_cocho = sum(a.estado != FORA for a in animais.values())
-    comendo = sum(a.estado == COMENDO for a in animais.values())
+def desenhar_painel(frame, frame_idx, fps, animais, trilhas) -> None:
+    # conta só as trilhas visíveis neste quadro (animais guarda também as mortas)
+    estados = [animais[t.id].estado for t in trilhas if t.id in animais]
+    no_cocho = sum(e != FORA for e in estados)
+    comendo = sum(e == COMENDO for e in estados)
     linhas = [f"Tempo: {frame_idx / fps:6.1f}s",
               f"No cocho: {no_cocho}   Comendo: {comendo}"]
     cv2.rectangle(frame, (0, 0), (290, 22 * len(linhas) + 8), (0, 0, 0), -1)

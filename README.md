@@ -8,6 +8,8 @@ comendo**, emitindo alertas para animais que comem menos que o lote. A solução
 é avaliada em dados reais de um curral de vacas leiteiras, com ground truth de
 identidade e de comportamento (dataset **MmCows**, NeurIPS 2024).
 
+![Quadro do vídeo anotado: o polígono amarelo é o cocho; verde = comendo, laranja = parado no cocho, cinza = fora](docs/img/quadro_anotado.jpg)
+
 ## Motivação
 
 A redução do consumo alimentar é um dos primeiros sinais de doenças em bovinos
@@ -145,6 +147,9 @@ exemplo, para ajustar limiares ou gravar a demonstração) pulam o YOLO.
 | `*_trilhas.csv` | Uma linha por trilha por quadro: caixa, fração no cocho, movimento e estado |
 | `*_avaliacao_*` | Métricas contra o ground truth: matriz de confusão, ROC, tempo por vaca |
 
+As figuras deste README ficam em `docs/img/` e são geradas a partir dessas
+saídas com `python scripts/gerar_figuras_readme.py`.
+
 ## Dataset MmCows
 
 > Vu, H. et al. *MmCows: A Multimodal Dataset for Dairy Cattle Monitoring.*
@@ -190,6 +195,16 @@ real nas 14 vacas que visitaram o cocho. O sistema **subestima** o tempo (erro
 absoluto médio de 451 s em ~2.300 s), por causa das vacas que o detector perde
 quando estão muito encobertas.
 
+<p align="center"><img src="docs/img/tempo_por_vaca.png" width="420" alt="Tempo no cocho real x previsto por vaca"></p>
+
+A linha do tempo abaixo compara, para cada vaca, a anotação real (linha de
+baixo) com a previsão do sistema (linha de cima), amostradas a cada 15 s. O
+sistema acerta bem a chegada e a saída de cada vaca do cocho; os buracos na
+previsão são quadros em que o detector perdeu a vaca, e o laranja espalhado
+mostra a confusão entre comendo e parado.
+
+![Linha do tempo real x previsto por vaca](docs/img/linha_do_tempo_vacas.png)
+
 ### Comendo × parado (fluxo óptico)
 
 O limiar foi calibrado na 1ª metade (12h–13h30) e avaliado na 2ª (13h30–15h).
@@ -200,6 +215,20 @@ O limiar foi calibrado na 1ª metade (12h–13h30) e avaliado na 2ª (13h30–15
 | AUC (calibração) | 0,71 |
 | Acurácia balanceada no teste | **70,8%** (referência: 50%) |
 | Recall comendo / parado no teste | 55% / 60% |
+
+![Curva ROC e distribuição do movimento das vacas comendo e paradas no cocho](docs/img/roc_fluxo.png)
+
+As duas distribuições se sobrepõem bastante perto de zero: muitas vacas
+paradas no cocho também ficam imóveis, e é isso que limita a AUC a 0,70. A
+separação vem da cauda direita, onde quase só há vacas paradas (olhando em
+volta ou se reposicionando).
+
+<p align="center"><img src="docs/img/confusao.png" width="380" alt="Matriz de confusão do estado no cocho no teste"></p>
+
+Na matriz de confusão (2ª metade), os erros se concentram na linha *comendo*:
+343 instantes previstos como *parado* (o fluxo óptico) e 285 como *fora* (vacas
+que o detector não encontrou ou que a trilha ainda não tinha confirmado no
+cocho).
 
 **A hipótese inicial estava errada.** Esperávamos que a mastigação gerasse
 mais movimento. A 1 imagem por segundo, porém, a mastigação não aparece entre
@@ -261,11 +290,13 @@ caiu para 22% no teste, um exemplo da importância de separar calibração e tes
 │   └── avaliar_mmcows.py        # avaliação contra o ground truth do MmCows
 ├── scripts/
 │   ├── gerar_video_sintetico.py
-│   └── baixar_mmcows.py
+│   ├── baixar_mmcows.py
+│   └── gerar_figuras_readme.py  # figuras de docs/img a partir de outputs/
 ├── data/
 │   ├── rois/                    # polígonos do cocho
 │   ├── ground_truth/            # anotações do vídeo sintético
 │   ├── videos/ , mmcows/        # dados (não versionados)
+├── docs/img/                    # figuras do README
 └── outputs/                     # resultados (não versionados)
 ```
 

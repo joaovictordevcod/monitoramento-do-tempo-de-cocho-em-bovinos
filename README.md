@@ -285,5 +285,5 @@ OpenCV (MOG2, Kalman, Farnebäck, morfologia), NumPy, SciPy
 
 ## Equipe
 
-- Nome 1
-- Nome 2
+- João Victor Borges Tavares
+- Renan Godoi

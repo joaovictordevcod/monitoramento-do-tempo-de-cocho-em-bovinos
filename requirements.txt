@@ -1,0 +1,9 @@
+opencv-python>=4.8
+numpy>=1.24
+scipy>=1.10
+pandas>=2.0
+matplotlib>=3.7
+PyYAML>=6.0
+
+# Opcional: detector YOLO para comparação com o MOG2
+# ultralytics>=8.0

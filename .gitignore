@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Dados pesados e resultados (mantém só as pastas)
+data/videos/*
+!data/videos/.gitkeep
+outputs/*
+!outputs/.gitkeep
+
+# Pesos de modelos
+*.pt

@@ -1,0 +1,40 @@
+# Configuração do pipeline de monitoramento do tempo de cocho.
+# Todos os limiares dependem da câmera/cena e devem ser calibrados.
+
+video: data/videos/exemplo.mp4   # vídeo de entrada (ou índice da webcam, ex.: 0)
+roi: data/roi_cocho.json         # polígono do cocho (gerado com --selecionar-roi)
+output_dir: outputs
+resize_width: 960                # redimensiona os frames (velocidade x precisão)
+
+detector:
+  tipo: mog2                     # mog2 (clássico) | yolo (complementar)
+  mog2:
+    history: 500                 # nº de frames usados para modelar o fundo
+    var_threshold: 32            # limiar de Mahalanobis do MOG2
+    detect_shadows: true         # sombras viram 127 na máscara e são descartadas
+    warmup_frames: 30            # frames iniciais só para aprender o fundo
+    kernel: 5                    # tamanho do elemento estruturante (morfologia)
+    min_area: 1500               # área mínima (px) de um contorno para ser bovino
+    learning_rate: 0.0002        # baixo p/ não absorver bovinos parados no fundo
+  yolo:
+    modelo: yolov8n.pt
+    confianca: 0.35
+    classe: 19                   # "cow" no COCO
+
+tracker:
+  iou_threshold: 0.25            # IoU mínimo para associar detecção a uma trilha
+  max_age: 30                    # frames sem detecção antes de apagar a trilha
+  min_hits: 3                    # detecções seguidas para confirmar a trilha
+
+cocho:
+  overlap_threshold: 0.30        # fração da caixa dentro do cocho para contar "no cocho"
+  frames_entrada: 10             # histerese: frames seguidos para entrar
+  frames_saida: 15               # histerese: frames seguidos para sair
+  min_frames_animal: 30          # ignora IDs com vida muito curta no resumo
+
+fluxo:
+  limiar_movimento: 0.8          # magnitude média (px/frame) acima = "comendo"
+  janela: 15                     # média móvel da magnitude (frames)
+
+alertas:
+  fracao_media: 0.5              # alerta se tempo comendo < 50% da média do lote

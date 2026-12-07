@@ -95,9 +95,13 @@ class FonteQuadros:
         return self._decodificar(i)
 
     def reiniciar(self) -> None:
-        self._i = 0
+        self.posicionar(0)
+
+    def posicionar(self, i: int) -> None:
+        """Faz o próximo `proximo()` devolver o quadro i."""
+        self._i = i
         if self.tipo == "video":
-            self._cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+            self._cap.set(cv2.CAP_PROP_POS_FRAMES, i)
 
     def proximo(self) -> np.ndarray | None:
         if self.tipo == "video":

@@ -5,6 +5,13 @@ Uso:
     python -m src.main                           # processa a fonte do config.yaml
     python -m src.main --config configs/mmcows_cam3.yaml --debug
 
+Demonstração (trecho de 10 min com detecções em cache, roda em ~1–2 min):
+    python -m src.main --config configs/mmcows_cam3.yaml \
+        --cache-deteccoes outputs/mmcows_cam3_yolo_deteccoes.npz \
+        --inicio 5700 --max-frames 600 --sem-video
+
+Teclas na janela: espaço pausa/continua, d liga/desliga máscara e fluxo, q sai.
+
 A fonte pode ser um vídeo, a webcam (0), uma pasta ou um .zip de imagens.
 
 Etapas por quadro:
@@ -46,6 +53,8 @@ def parse_args():
     p.add_argument("--sem-janela", action="store_true", help="não abre janela (só grava arquivos)")
     p.add_argument("--sem-video", action="store_true", help="não grava o vídeo anotado")
     p.add_argument("--max-frames", type=int, default=0, help="processa no máximo N quadros")
+    p.add_argument("--inicio", type=int, default=0,
+                   help="começa no quadro N (no MmCows, N segundos após 12h00)")
     p.add_argument("--cache-deteccoes", help="arquivo .npz: reutiliza as detecções se existir, "
                    "senão salva ao final (evita rodar o YOLO de novo ao ajustar limiares)")
     return p.parse_args()
@@ -73,6 +82,10 @@ def main():
     def preparar(q):
         return redimensionar(q, cfg.get("resize_width"))
 
+    if args.inicio:
+        if len(fonte) and args.inicio >= len(fonte):
+            raise SystemExit(f"--inicio {args.inicio} além do fim da fonte ({len(fonte)} quadros).")
+        fonte.posicionar(args.inicio)
     frame = fonte.proximo()
     if frame is None:
         raise SystemExit("Fonte vazia.")
@@ -103,6 +116,7 @@ def main():
         fundo = fundo_por_mediana(fonte, n_mediana, preparar)
         cv2.imwrite(str(saida / "fundo_mediana.jpg"), fundo)
         detector.inicializar_fundo(fundo)
+        fonte.posicionar(args.inicio)
         frame = preparar(fonte.proximo())
 
     tracker = SortTracker(**cfg["tracker"])
@@ -113,9 +127,14 @@ def main():
                            min_frames_animal=c["min_frames_animal"], **cfg["fluxo"])
 
     nome = f"{cfg.get('nome', Path(str(origem)).stem)}_{cfg['detector']['tipo']}"
+    restantes = len(fonte) - args.inicio
+    total = restantes if args.max_frames == 0 else min(restantes, args.max_frames)
+    if args.inicio or args.max_frames:
+        # trecho parcial: nome próprio para não sobrescrever os resultados completos
+        nome += f"_trecho_{args.inicio}-{args.inicio + total}"
     escritor = None
-    total = len(fonte) if args.max_frames == 0 else min(len(fonte), args.max_frames)
-    frame_idx, t0 = 0, time.time()
+    frame_idx, t0 = args.inicio, time.time()
+    debug, pausado = args.debug, False
 
     while frame is not None:
         # 1. detecção  2. rastreamento  3. fluxo óptico  4. lógica do cocho
@@ -136,7 +155,7 @@ def main():
             desenhar_roi(vis, roi)
             desenhar_trilhas(vis, trilhas, animais, monitor)
             desenhar_painel(vis, frame_idx, fps, animais, trilhas)
-            if args.debug:
+            if debug:
                 vis = mosaico_debug(vis, detector.ultima_mascara, analisador.visualizacao())
 
             if not args.sem_video:
@@ -149,15 +168,21 @@ def main():
                 escritor.write(vis)
 
             if not args.sem_janela:
-                cv2.imshow("Monitoramento do cocho (q para sair)", vis)
-                if cv2.waitKey(1) & 0xFF == ord("q"):
+                cv2.imshow("Monitoramento do cocho (espaco pausa, d debug, q sai)", vis)
+                tecla = cv2.waitKey(0 if pausado else 1) & 0xFF
+                if tecla == ord("q"):
                     break
+                if tecla == ord(" "):
+                    pausado = not pausado
+                elif tecla == ord("d"):
+                    debug = not debug
 
         frame_idx += 1
-        if frame_idx % 500 == 0:
-            vel = frame_idx / (time.time() - t0)
-            print(f"  {frame_idx}/{total} quadros ({vel:.1f} quadros/s)", flush=True)
-        if args.max_frames and frame_idx >= args.max_frames:
+        feitos = frame_idx - args.inicio
+        if feitos % 500 == 0:
+            vel = feitos / (time.time() - t0)
+            print(f"  {feitos}/{total} quadros ({vel:.1f} quadros/s)", flush=True)
+        if args.max_frames and feitos >= args.max_frames:
             break
         frame = fonte.proximo()
         if frame is not None:
@@ -167,7 +192,8 @@ def main():
     if escritor:
         escritor.release()
     cv2.destroyAllWindows()
-    velocidade = frame_idx / max(time.time() - t0, 1e-9)
+    feitos = frame_idx - args.inicio
+    velocidade = feitos / max(time.time() - t0, 1e-9)
     if cache_path and novas_deteccoes:
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(cache_path, **{**(cache or {}), **novas_deteccoes})
@@ -184,7 +210,7 @@ def main():
     if not timeline.empty:
         grafico_linha_do_tempo(timeline, saida / f"{nome}_linha_do_tempo.png")
 
-    print(f"\nQuadros processados: {frame_idx}  |  {velocidade:.1f} quadros/s")
+    print(f"\nQuadros processados: {feitos}  |  {velocidade:.1f} quadros/s")
     print("\nResumo por animal:")
     print(resumo.to_string(index=False) if not resumo.empty else "  (nenhum animal confirmado)")
     alertas = monitor.alertas(resumo, cfg["alertas"]["fracao_media"])

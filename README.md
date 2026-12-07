@@ -113,6 +113,23 @@ Com `--cache-deteccoes`, as detecções ficam salvas e as próximas execuções 
 exemplo, para ajustar limiares ou gravar a demonstração) pulam o YOLO.
 `--max-frames 1800` processa só os primeiros 30 minutos.
 
+### Demonstração ao vivo (~1,5 min)
+
+Depois da primeira execução com `--cache-deteccoes`, um trecho de 10 minutos
+roda ao vivo na tela em cerca de 1,5 min em CPU:
+
+```bash
+python -m src.main --config configs/mmcows_cam3.yaml \
+    --cache-deteccoes outputs/mmcows_cam3_yolo_deteccoes.npz \
+    --inicio 4800 --max-frames 600 --debug --sem-video
+```
+
+O trecho 13h20–13h30 foi escolhido pelo ground truth: 6 vacas, 11 chegadas e
+saídas do cocho e os dois estados (comendo e parado). Na janela, **espaço**
+pausa e continua, **d** liga e desliga o painel do fluxo óptico e **q** encerra.
+As saídas de um trecho recebem o sufixo `_trecho_INICIO-FIM`, sem sobrescrever
+os resultados completos.
+
 ### 3. Seu próprio vídeo
 
 1. Coloque o vídeo em `data/videos/` e ajuste `video:` no `config.yaml`.
@@ -121,7 +138,7 @@ exemplo, para ajustar limiares ou gravar a demonstração) pulam o YOLO.
    ```bash
    python -m src.main --selecionar-roi
    ```
-3. Rode o pipeline (`q` encerra):
+3. Rode o pipeline (espaço pausa, `d` liga o painel de debug, `q` encerra):
    ```bash
    python -m src.main
    ```
@@ -132,10 +149,11 @@ exemplo, para ajustar limiares ou gravar a demonstração) pulam o YOLO.
 | `--video` | Vídeo, índice da webcam (`0`), pasta ou `.zip` de imagens |
 | `--roi` | Arquivo JSON do polígono do cocho |
 | `--detector mog2\|yolo` | Escolhe o detector |
-| `--debug` | Mosaico com a máscara de primeiro plano e o fluxo óptico em HSV |
+| `--debug` | Painel lateral com a máscara do MOG2 (se houver) e o fluxo óptico em HSV |
 | `--cache-deteccoes` | Salva ou reutiliza as detecções (`.npz`) |
 | `--sem-janela` / `--sem-video` | Não abre janela / não grava o vídeo anotado |
-| `--max-frames N` | Processa só os N primeiros quadros |
+| `--inicio N` | Começa no quadro N (no MmCows, N segundos após 12h00) |
+| `--max-frames N` | Processa no máximo N quadros |
 
 ## Saídas (`outputs/`)
 

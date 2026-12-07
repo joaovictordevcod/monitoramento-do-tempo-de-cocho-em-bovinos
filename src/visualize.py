@@ -56,11 +56,21 @@ def desenhar_painel(frame, frame_idx, fps, animais, trilhas) -> None:
 def mosaico_debug(frame, mascara, fluxo_vis) -> np.ndarray:
     """Frame anotado + máscara do MOG2 + fluxo óptico lado a lado (para o vídeo)."""
     h, w = frame.shape[:2]
-    pequeno = (w // 2, h // 2)
-    m = cv2.cvtColor(mascara, cv2.COLOR_GRAY2BGR) if mascara is not None else np.zeros_like(frame)
+
+    def painel(img, titulo, altura):
+        img = cv2.resize(img, (w // 2, altura))
+        cv2.rectangle(img, (0, 0), (w // 2, 24), (0, 0, 0), -1)
+        cv2.putText(img, titulo, (6, 17), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
+        return img
+
     f = fluxo_vis if fluxo_vis is not None else np.zeros_like(frame)
-    lateral = np.vstack([cv2.resize(m, pequeno), cv2.resize(f, pequeno)])
-    lateral = cv2.resize(lateral, (w // 2, h))
+    titulo_fluxo = "Fluxo optico Farneback (cor = direcao, brilho = velocidade)"
+    if mascara is None:  # YOLO: não há máscara de primeiro plano, o fluxo ocupa a lateral
+        lateral = painel(f, titulo_fluxo, h)
+    else:
+        m = cv2.cvtColor(mascara, cv2.COLOR_GRAY2BGR)
+        lateral = np.vstack([painel(m, "Mascara MOG2 (branco = primeiro plano)", h // 2),
+                             painel(f, titulo_fluxo, h - h // 2)])
     return np.hstack([frame, lateral])
 
 
